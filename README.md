@@ -1,87 +1,112 @@
-Code Editor 형식으로 변환해서 보시는 걸 추천합니다.
+# 온도 조절 텀블러 (Temperature-Controlled Tumbler)
 
-한경대학교 2025 졸업작품 softWare
-주제 : 온도 조절 텀블러
-제작기간 : 2025.03.04 ~ 2025.05.28
-제작 팀 : 온도 조절 텀블러 조 (5조)
-softWare설계 및 제작 담당 : 유경도
-담당교수 : 김수찬교수님
+> 한경대학교 2025 졸업작품 소프트웨어 설계 및 구현 기록
 
-Development Environment :
-Dev tool : VSCode (Platform IO) + Arduino IDE(Test 및 Serial통신) <- VSCode에서 CDC boot 옵션 설정이 제공되지 않아 임의의 Serial통신이 불가능
-Simulation : Wokwi Simulator(ESP32-C3)
+---
 
-used Library : 
-1. arduino.h 
-2. u8g2.h (Display)
-3. Wire.h (I2C)
-4. OneWire (Sensors Transmission)
-5. DallasTemperature (Sensors Control)
-6. FS.h / LittleFS.h (File Save )
-7. SparkFun_MAX1704x_Fuel_Gauge_Arduino_Library.h (FuelGauge)
+## 1. 프로젝트 개요
 
-GPIO_PIN
-COOLER_PWM_PIN = 1, // PWM
-HEATER_PWM_PIN = 2, // PWM
-ONE_WIRE_BUS = 3,   // DS18B20 센서 핀
-BUTTON_BOOT = 5,    // 모드 변경 버튼
-BUTTON_UP = 6,      // 설정온도 상승 버튼
-BUTTON_DOWN = 7,    // 설정온도 하강 버튼
-SDA_I2C = 8,        // Hardware에서 설정된 I2C핀
-SCL_I2C = 9,        // Hardware에서 설정된 I2C핀
-COOLING_PAN = 10,
-COOLER_PIN = 20,    // 냉각 제어 핀
-HEATER_PIN = 21     // 가열 제어 핀
+* **주제:** 온도 조절 텀블러
+* **제작 기간:** 2025.03.04 ~ 2025.05.28
+* **제작 팀:** 온도 조절 텀블러 조 (5조)
+* **소프트웨어 설계 및 제작:** 유경도
+* **담당 교수:** 김수찬 교수님
 
-구현 기능 : 
-코드 흐름도 : [코드 흐름도.pdf](https://github.com/user-attachments/files/20577649/default.pdf)
+---
 
-Device Mode :
-0. Boot Mode :
-최초 전력 공급 시 자동으로 진입되는 모드
-약 3초 후 자동으로 Stanby Mode로 진입
+## 2. 개발 환경
 
-1. Stanby Mode :
-Feltier : 온도 제어 X
-Display : 현재 온도, 배터리 상태만 출력
-*Boot 버튼을 통해 Temperature
+* **개발 툴:** VSCode (PlatformIO) + Arduino IDE (테스트 및 시리얼 통신)
+  * VSCode에서 CDC 부트 옵션 설정이 제공되지 않아 임의의 시리얼 통신이 불가한 이슈로 Arduino IDE를 병행 사용함
+* **시뮬레이션:** Wokwi Simulator (ESP32-C3)
 
-2. Active Mode : 
-Feltier : 현재온도와 설정온도를 비교하여 가열 / 냉각 수행
-Display : 현재온도, 목표온도, 배터리 잔량(%), 온도변화 애니메이션, 가열 / 냉각 출력
-*온도 조절이 종료되면 자동으로 T.M Mode로 진입
-*Up / Down 버튼을 통해 작동 중에도 설정온도 변경이 가능
-*Boot 버튼을 통해 종료 가능
+### 사용 라이브러리
 
-3. Temperature Maintanence Mode :
-Feltier : 현재온도와 설정온도의 차이가 심해지면 작동하여 온도 유지
-Display : 현재온도, 배터리 상태 출력
+1. `arduino.h` — 기본 아두이노/ESP32 프레임워크
+2. `u8g2.h` — 디스플레이 출력 제어
+3. `Wire.h` — I2C 통신
+4. `OneWire` — 센서 데이터 전송
+5. `DallasTemperature` — DS18B20 온도 센서 제어
+6. `FS.h` / `LittleFS.h` — 파일 시스템 및 데이터 저장
+7. `SparkFun_MAX1704x_Fuel_Gauge_Arduino_Library.h` — 배터리 잔량 측정(Fuel Gauge)
 
-4. Temperature Setting Mode :
-Display : 목표 온도 표기 / 전용 Display 출력 화면
-Button : Up / Down 버튼으로 설정온도를 조절, Boot Button으로 온도를 확정
-*함수 종료시 설정된 온도를 기준으로 Active 모드와 T.M 모드를 자동으로 선택하여 작동
-*Boot 버튼을 통해 종료 가능
+---
 
-5. Sleep Display :
-약 5분동안 버튼의 입력이 없으면 자동으로 Display는 절전모드로 진입
-버튼 입력 시 절전모드 해제 / 절전모드 상태에서 버튼 입력은 절전모드 해제에만 사용됨
+## 3. GPIO 핀 매핑
 
-6. reboot :
-boot버튼을 5초 이상 누르면 강제로 재부팅함
+```cpp
+COOLER_PWM_PIN = 1, // 냉각 PWM 제어 핀
+HEATER_PWM_PIN = 2, // 가열 PWM 제어 핀
+ONE_WIRE_BUS   = 3, // DS18B20 온도 센서 핀
+BUTTON_BOOT    = 5, // 모드 변경 / 확정 버튼
+BUTTON_UP      = 6, // 설정 온도 상승 버튼
+BUTTON_DOWN    = 7, // 설정 온도 하강 버튼
+SDA_I2C        = 8, // 하드웨어 I2C SDA 핀
+SCL_I2C        = 9, // 하드웨어 I2C SCL 핀
+COOLING_PAN    = 10, // 쿨링 팬 제어 핀
+COOLER_PIN     = 20, // 냉각 제어 로직 핀
+HEATER_PIN     = 21  // 가열 제어 로직 핀
+```
+---
 
-H-Bridge Control :
-1. Logic 핀 2개와 PWM핀 2개로 제어
-2. 드라이버 특성상 두개의 logic 핀은 작동시 high로 설정
-3. PWM핀을 통해 전류의 흐름 및 전류량을 제어함
-4. 단 두 PWM핀에 동시에 PWM이 인가될 경우 드라이버 과열로 손상 가능성 있으므로 소프트웨어적으로 delay를 추가함
+## 4. 구현 기능
 
-프로젝트 진행 결과 및 개인적 고찰 :
-2025.06.04 :
-결과 : 냉각기능 구현 실패 / 가열기능 약 62℃까지 가능 (단열 시 증가 여지 있음)
-고찰 :
-1. 펠티어소자의 발열량이 생각보다 매우 크므로 이를 제어할 수 있는 냉각 솔루션을 구현해야한다.
-2. 펠티어소자의 발열량과는 별개로 텀블러에서 받아들이는 열량이 생각보다 적다. 이를 해결하지 못하면 빠르게 물의 온도를 올리는 것은 불가능할 것으로 보인다.
--> 텀블러의 소재 변경이나 switching 방식으로 여러 펠티어소자를 부착하여 시간마다 발열점을 바꾸어 주는 방식, 고 열전도 물질을 사용하여 텀블러 외부를 감싸고 내부에 써멀 패드나 써멀 그리스를 사용하여 열전도율을 최대한 끌어내는 방식 고려중
-3. 텀블러 내부에 사용할 수 있는 공간이 매우 적다. 최대한 효율적인 배치로 쿨링 팬의 공기의 흐름을 방해하지 않으면서 배선하기 쉽지 않으므로 외부 설계 시 이러한 점을 최대한 고려해야 함을 알았다.
+* **코드 흐름도:** [코드 흐름도.pdf](https://github.com/user-attachments/files/20577649/default.pdf)
 
+### 디바이스 모드 (Device Mode)
+
+#### 0. Boot Mode
+* 최초 전력 공급 시 자동 진입
+* 약 3초 후 **Standby Mode**로 자동 전환
+
+#### 1. Standby Mode
+* **펠티어(Peltier):** 온도 제어 없음
+* **디스플레이:** 현재 온도, 배터리 상태만 출력
+* **조작:** `BOOT` 버튼을 통해 **Temperature Setting Mode**로 진입
+
+#### 2. Active Mode
+* **펠티어:** 현재 온도와 설정 온도를 비교하여 가열 / 냉각 수행
+* **디스플레이:** 현재 온도, 목표 온도, 배터리 잔량(%), 온도 변화 애니메이션, 가열 / 냉각 상태 출력
+* **동작 및 전환:**
+  * 온도 조절이 종료되면 자동으로 **Temperature Maintenance Mode (T.M Mode)**로 진입
+  * `UP` / `DOWN` 버튼을 통해 작동 중에도 설정 온도 변경 가능
+  * `BOOT` 버튼을 통해 종료 가능
+
+#### 3. Temperature Maintenance Mode (T.M Mode)
+* **펠티어:** 현재 온도와 설정 온도의 차이가 심해지면 작동하여 온도 유지
+* **디스플레이:** 현재 온도, 배터리 상태 출력
+
+#### 4. Temperature Setting Mode
+* **디스플레이:** 목표 온도 표기 및 전용 Display 출력 화면
+* **조작:** `UP` / `DOWN` 버튼으로 설정 온도 조절, `BOOT` 버튼으로 온도 확정 (`BOOT` 버튼으로 종료 가능)
+* **전환:** 함수 종료 시 설정된 온도를 기준으로 **Active Mode**와 **T.M Mode**를 자동으로 선택하여 작동
+
+#### 5. Sleep Display
+* 약 5분 동안 버튼 입력이 없으면 자동으로 Display 절전 모드 진입
+* 버튼 입력 시 절전 모드 해제 (절전 모드 상태에서 버튼 입력은 절전 모드 해제에만 사용됨)
+
+#### 6. Reboot
+* `BOOT` 버튼을 5초 이상 누르면 강제 재부팅
+
+---
+
+### H-Bridge Control
+
+1. Logic 핀 2개와 PWM 핀 2개로 제어
+2. 드라이버 특성상 작동 시 두 개의 Logic 핀은 `HIGH`로 설정
+3. PWM 핀을 통해 전류의 흐름 및 전류량을 제어
+4. 단, 두 PWM 핀에 동시에 PWM이 인가될 경우 드라이버 과열로 손상될 가능성이 있으므로 소프트웨어적으로 `delay`를 추가
+
+---
+
+## 5. 프로젝트 진행 결과 및 개인적 고찰 (2025.06.04)
+
+### 결과
+* **냉각 기능:** 구현 실패
+* **가열 기능:** 약 `62℃`까지 가능 (단열 시 증가 여지 있음)
+
+### 고찰
+1. **펠티어 방열 솔루션 필요:** 펠티어 소자의 발열량이 생각보다 매우 크므로 이를 제어할 수 있는 냉각 솔루션을 구현해야 합니다.
+2. **열전달 효율 개선:** 펠티어 소자의 발열량과는 별개로 텀블러에서 받아들이는 열량이 생각보다 적습니다. 이를 해결하지 못하면 빠르게 물의 온도를 올리는 것은 불가능할 것으로 보입니다.
+   * 텀블러의 소재 변경이나 스위칭 방식으로 여러 펠티어 소자를 부착하여 시간마다 발열점을 바꾸어 주는 방식, 고열전도 물질로 텀블러 외부를 감싸고 내부에 서멀 패드나 서멀 그리스를 사용해 열전도율을 최대한 끌어내는 방식을 고려 중입니다.
+3. **내부 공간 및 배선 설계:** 텀블러 내부에 사용할 수 있는 공간이 매우 적습니다. 최대한 효율적인 배치로 쿨링 팬의 공기 흐름을 방해하지 않으면서 배선하기 쉽지 않으므로 외부 설계 시 이러한 점을 최대한 고려해야 함을 알았습니다.
